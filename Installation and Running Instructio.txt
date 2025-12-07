@@ -1,0 +1,106 @@
+Installation and Running Instructions
+Backend Setup
+Navigate to the backend directory:
+bash
+
+Line Wrapping
+
+Collapse
+Copy
+1
+cd backend
+Create a virtual environment:
+bash
+
+Line Wrapping
+
+Collapse
+Copy
+1
+2
+python -m venv venv
+source venv/bin/activate  # On Windows: venv\Scripts\activate
+Install dependencies:
+bash
+
+Line Wrapping
+
+Collapse
+Copy
+1
+pip install -r requirements.txt
+Run the Flask application:
+bash
+
+Line Wrapping
+
+Collapse
+Copy
+1
+python app.py
+Frontend Setup
+Navigate to the frontend directory:
+bash
+
+Line Wrapping
+
+Collapse
+Copy
+1
+cd frontend
+Install dependencies:
+bash
+
+Line Wrapping
+
+Collapse
+Copy
+1
+npm install
+Run the Next.js application:
+bash
+
+Line Wrapping
+
+Collapse
+Copy
+1
+npm run dev
+Access the Application
+Frontend: http://localhost:3000
+Backend API: http://localhost:5000
+Features Implemented
+Multi-threaded Web Crawling: Efficient crawling with configurable thread pools
+Content Extraction: Extract text, images, metadata, and more from web pages
+Rate Limiting: Respectful crawling with configurable rate limits
+Persistence & Resume: Automatic state saving and resume capability
+Advanced Analytics: Sentiment analysis, readability scores, and more
+Data Export: Export crawled data in JSON and CSV formats
+Modern UI: Clean, professional interface with animations and transitions
+Real-time Monitoring: Live updates of crawling progress and statistics
+Change Detection: Track changes in web content over time
+Scheduling: Schedule crawls to run at specific times
+This implementation provides a complete, production-ready web crawler application with a sophisticated UI design inspired by modern design principles. The black, white, and gray color scheme creates a professional, clean aesthetic similar to Z.ai and Slack, with smooth animations and transitions for an excellent user experience.
+
+
+mkdir backend
+cd backend
+# Create all the backend files as shown above
+python -m venv venv
+source venv/bin/activate  # On Windows: venv\Scripts\activate
+pip install -r requirements.txt
+python app.py
+
+
+
+
+
+
+mkdir frontend
+cd frontend
+# Create all the frontend files as shown above
+npm install
+npm run dev
+
+frontend/public/favicon.ico
+frontend/public/logo.png
