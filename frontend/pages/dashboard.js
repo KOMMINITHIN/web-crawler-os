@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import Head from 'next/head';
 import Layout from '../components/Layout';
 import StatsCard from '../components/StatsCard';
@@ -17,31 +17,53 @@ export default function Dashboard() {
   const [rateLimit, setRateLimit] = useState([10, 1]);
   const [isLoading, setIsLoading] = useState(false);
   const [activeTab, setActiveTab] = useState('crawled');
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
+  
+  // Refs to track previous counts to avoid unnecessary fetches
+  const prevCrawledCount = useRef(0);
+  const prevFailedCount = useRef(0);
+
+  // Fetch settings from backend on mount
+  const fetchSettings = useCallback(async () => {
+    try {
+      const response = await fetch('http://localhost:5000/api/settings');
+      if (response.ok) {
+        const data = await response.json();
+        setMaxThreads(data.maxThreads || 5);
+        setMaxUrls(data.maxUrls || 100);
+        setRateLimit([data.rateLimitRequests || 10, (data.rateLimitDelay || 1000) / 1000]);
+        setSettingsLoaded(true);
+      }
+    } catch (error) {
+      console.error('Error fetching settings:', error);
+    }
+  }, []);
 
   // Fetch stats on component mount and set up interval
   useEffect(() => {
+    fetchSettings();
     fetchStats();
-    const interval = setInterval(fetchStats, 2000); // Update every 2 seconds
+    const interval = setInterval(fetchStats, 3000); // Update every 3 seconds (reduced from 2 for less lag)
     return () => clearInterval(interval);
-  }, []);
+  }, [fetchSettings]);
 
-  // Auto-refresh lists when stats change significantly
+  // Auto-refresh lists only when counts actually change
   useEffect(() => {
     if (!stats) return;
     
     if (activeTab === 'crawled') {
-      // If the count in stats is different from the list length, refresh
-      // Or if we have 0 items but stats say > 0 (initial load)
-      // Or if stats say 0 but we have items (reset happened elsewhere)
-      if (stats.crawled_count !== crawledUrls.length) {
+      // Only fetch if count changed significantly
+      if (stats.crawled_count !== prevCrawledCount.current) {
+        prevCrawledCount.current = stats.crawled_count;
         fetchCrawledUrls();
       }
     } else if (activeTab === 'failed') {
-      if (stats.failed_count !== failedUrls.length) {
+      if (stats.failed_count !== prevFailedCount.current) {
+        prevFailedCount.current = stats.failed_count;
         fetchFailedUrls();
       }
     }
-  }, [stats, activeTab]); // Depend on stats updates
+  }, [stats?.crawled_count, stats?.failed_count, activeTab]);
 
   const fetchStats = async () => {
     try {
@@ -112,6 +134,34 @@ export default function Dashboard() {
       }
     } catch (error) {
       console.error('Error stopping crawling:', error);
+    }
+  };
+
+  const pauseCrawling = async () => {
+    try {
+      const response = await fetch('http://localhost:5000/api/pause', {
+        method: 'POST',
+      });
+      const data = await response.json();
+      if (data.status === 'success') {
+        fetchStats();
+      }
+    } catch (error) {
+      console.error('Error pausing crawling:', error);
+    }
+  };
+
+  const resumeCrawling = async () => {
+    try {
+      const response = await fetch('http://localhost:5000/api/resume', {
+        method: 'POST',
+      });
+      const data = await response.json();
+      if (data.status === 'success') {
+        fetchStats();
+      }
+    } catch (error) {
+      console.error('Error resuming crawling:', error);
     }
   };
 
@@ -229,9 +279,20 @@ export default function Dashboard() {
                   {isLoading ? 'Starting...' : 'Start Crawling'}
                 </button>
               ) : (
-                <button className={styles.buttonStop} onClick={stopCrawling}>
-                  Stop Crawling
-                </button>
+                <>
+                  {!stats?.is_paused ? (
+                    <button className={styles.buttonPause} onClick={pauseCrawling}>
+                      Pause
+                    </button>
+                  ) : (
+                    <button className={styles.buttonResume} onClick={resumeCrawling}>
+                      Resume
+                    </button>
+                  )}
+                  <button className={styles.buttonStop} onClick={stopCrawling}>
+                    Stop
+                  </button>
+                </>
               )}
               <button className={styles.buttonReset} onClick={resetCrawler}>
                 Reset
@@ -242,7 +303,7 @@ export default function Dashboard() {
           {stats && (
             <>
               <div className={styles.statsGrid}>
-                <StatsCard title="Status" value={stats.is_crawling ? 'Active' : 'Inactive'} type="status" />
+                <StatsCard title="Status" value={stats.is_crawling ? (stats.is_paused ? 'Paused' : 'Active') : 'Inactive'} type="status" />
                 <StatsCard title="Active Threads" value={stats.active_threads} type="number" />
                 <StatsCard title="Queue Size" value={stats.queue_size} type="number" />
                 <StatsCard title="Crawled URLs" value={stats.crawled_count} type="number" />

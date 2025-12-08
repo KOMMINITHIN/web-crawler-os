@@ -54,6 +54,20 @@ def stop_crawling():
     crawler.stop_crawling()
     return jsonify({"status": "success", "message": "Crawling stopped"})
 
+@api_bp.route('/pause', methods=['POST'])
+def pause_crawling():
+    crawler = current_app.crawler
+    if crawler.pause_crawling():
+        return jsonify({"status": "success", "message": "Crawling paused"})
+    return jsonify({"status": "error", "message": "Cannot pause - crawling not in progress or already paused"})
+
+@api_bp.route('/resume', methods=['POST'])
+def resume_crawling():
+    crawler = current_app.crawler
+    if crawler.resume_crawling():
+        return jsonify({"status": "success", "message": "Crawling resumed"})
+    return jsonify({"status": "error", "message": "Cannot resume - not currently paused"})
+
 @api_bp.route('/stats', methods=['GET'])
 def get_stats():
     crawler = current_app.crawler

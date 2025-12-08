@@ -28,12 +28,6 @@ export default function Landing() {
             <Link href="/dashboard" className={styles.navLink}>
               Dashboard
             </Link>
-            <Link href="/analytics" className={styles.navLink}>
-              Analytics
-            </Link>
-            <Link href="/data-explorer" className={styles.navLink}>
-              Data Explorer
-            </Link>
             <Link href="/settings" className={styles.navLink}>
               Settings
             </Link>
@@ -44,11 +38,12 @@ export default function Landing() {
           <section className={styles.hero}>
             <div className={styles.heroContent}>
               <h1 className={styles.heroTitle}>
-                Advanced <span className={styles.highlight}>Multi-Threaded</span> Web Crawling
+                <span className={styles.highlight}>Multi-Threaded</span> Web Crawler
               </h1>
               <p className={styles.heroDescription}>
-                Extract, analyze, and visualize web data with our powerful crawler featuring 
-                multi-threading, content extraction, change detection, and real-time analytics.
+                A powerful OS project implementing concurrent web crawling with thread pools, 
+                automatic state persistence, and resume capability. Built with Python threading 
+                and SQLite for reliable data storage.
               </p>
               <div className={styles.heroButtons}>
                 <Link href="/dashboard" className={`${styles.button} ${styles.primary}`}>
@@ -81,7 +76,8 @@ export default function Landing() {
                   </div>
                   <h3 className={styles.featureTitle}>Multi-Threading</h3>
                   <p className={styles.featureDescription}>
-                    Concurrent crawling with configurable thread pools for maximum efficiency
+                    Uses Python threading module with configurable thread pools (1-20 threads). 
+                    Each thread independently fetches URLs from a shared queue, maximizing crawl speed.
                   </p>
                 </div>
                 <div className={styles.featureCard}>
@@ -90,9 +86,10 @@ export default function Landing() {
                       <path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z" fill="white"/>
                     </svg>
                   </div>
-                  <h3 className={styles.featureTitle}>Content Extraction</h3>
+                  <h3 className={styles.featureTitle}>Resume Capability</h3>
                   <p className={styles.featureDescription}>
-                    Extract text, images, metadata, and structured data from web pages
+                    Automatically saves crawl state to SQLite database. Pending URLs are preserved 
+                    and loaded on restart, allowing crawling to continue from where it stopped.
                   </p>
                 </div>
                 <div className={styles.featureCard}>
@@ -101,9 +98,10 @@ export default function Landing() {
                       <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z" fill="white"/>
                     </svg>
                   </div>
-                  <h3 className={styles.featureTitle}>Advanced Analytics</h3>
+                  <h3 className={styles.featureTitle}>Thread-Safe Queue</h3>
                   <p className={styles.featureDescription}>
-                    Analyze crawled data with sentiment analysis, readability scores, and more
+                    Built with Python's queue.Queue for thread-safe URL management. Thread locks 
+                    protect shared resources to prevent race conditions.
                   </p>
                 </div>
                 <div className={styles.featureCard}>
@@ -112,9 +110,10 @@ export default function Landing() {
                       <path d="M17 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V7l-4-4zm-5 16c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm3-10H5V5h10v4z" fill="white"/>
                     </svg>
                   </div>
-                  <h3 className={styles.featureTitle}>Persistence & Resume</h3>
+                  <h3 className={styles.featureTitle}>SQLite Persistence</h3>
                   <p className={styles.featureDescription}>
-                    Never lose progress with automatic state saving and resume capability
+                    All crawled URLs, failed attempts, and pending queue stored in SQLite. 
+                    Data persists across sessions for complete crawl history.
                   </p>
                 </div>
                 <div className={styles.featureCard}>
@@ -125,7 +124,8 @@ export default function Landing() {
                   </div>
                   <h3 className={styles.featureTitle}>Rate Limiting</h3>
                   <p className={styles.featureDescription}>
-                    Respectful crawling with configurable rate limits to avoid overwhelming servers
+                    Configurable request limits prevent server overload. Set max requests per 
+                    second and delay between requests for respectful crawling.
                   </p>
                 </div>
                 <div className={styles.featureCard}>
@@ -134,9 +134,10 @@ export default function Landing() {
                       <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" fill="white"/>
                     </svg>
                   </div>
-                  <h3 className={styles.featureTitle}>Data Export</h3>
+                  <h3 className={styles.featureTitle}>Content Extraction</h3>
                   <p className={styles.featureDescription}>
-                    Export crawled data in multiple formats including JSON, CSV, and more
+                    Extract text, images, links, metadata using BeautifulSoup. Content analysis 
+                    includes word count, readability scores, and keyword extraction.
                   </p>
                 </div>
               </div>
@@ -178,17 +179,11 @@ export default function Landing() {
                     </svg>
                     Dashboard
                   </Link>
-                  <Link href="/analytics" className={styles.footerLink}>
+                  <Link href="/settings" className={styles.footerLink}>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                      <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z" fill="currentColor"/>
+                      <path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.31-.02-.63-.06-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z" fill="currentColor"/>
                     </svg>
-                    Analytics
-                  </Link>
-                  <Link href="/data-explorer" className={styles.footerLink}>
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                      <path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" fill="currentColor"/>
-                    </svg>
-                    Data Explorer
+                    Settings
                   </Link>
                 </div>
                 

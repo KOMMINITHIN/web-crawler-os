@@ -355,12 +355,13 @@ export default function Settings() {
           <div className={styles.actions}>
             <button
               onClick={clearDatabase}
-              className={`${styles.actionButton}`}
+              className={`${styles.actionButton} ${styles.danger}`}
               disabled={isLoading}
-              style={{ backgroundColor: '#dc3545', color: 'white', marginRight: 'auto' }}
             >
               Clear Database
             </button>
+
+            <div style={{ flex: 1 }}></div>
 
             <button
               onClick={resetSettings}

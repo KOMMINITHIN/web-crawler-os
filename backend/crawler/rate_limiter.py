@@ -16,6 +16,8 @@ class RateLimiter:
     
     def wait_if_needed(self):
         """Check if we need to wait before making a request"""
+        sleep_time = 0
+        
         with self.lock:
             now = time.time()
             
@@ -23,11 +25,13 @@ class RateLimiter:
             while self.requests and self.requests[0] < now - self.time_window:
                 self.requests.popleft()
             
-            # If we've hit the limit, wait
+            # If we've hit the limit, calculate wait time
             if len(self.requests) >= self.max_requests:
                 sleep_time = self.time_window - (now - self.requests[0])
-                if sleep_time > 0:
-                    time.sleep(sleep_time)
             
             # Record this request
             self.requests.append(now)
+        
+        # Sleep OUTSIDE the lock so other threads can proceed
+        if sleep_time > 0:
+            time.sleep(sleep_time)

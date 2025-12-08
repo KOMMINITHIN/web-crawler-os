@@ -27,9 +27,14 @@ class WebCrawler:
         self.url_queue = queue.Queue()
         self.crawled_urls = set()
         self.failed_urls = set()
+        self.seen_urls = set()  # Track all URLs we've seen (queued or crawled)
         self.active_threads = 0
         self.thread_lock = threading.Lock()  # For thread-safe operations
+        self.url_lock = threading.Lock()  # Lock for URL set operations
         self.is_crawling = False
+        self.is_paused = False  # New: Pause state
+        self.pause_event = threading.Event()  # New: Thread synchronization for pause
+        self.pause_event.set()  # Initially not paused (set = running)
         self.crawl_stats = {
             "total_crawled": 0,
             "total_failed": 0,
@@ -102,7 +107,7 @@ class WebCrawler:
         conn.close()
         
     def _load_state(self):
-        """Load previous state from database"""
+        """Load previous state from database for resume capability"""
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
         
@@ -121,6 +126,9 @@ class WebCrawler:
         # Add pending URLs to queue
         for url in pending_urls:
             self.url_queue.put(url)
+        
+        # Initialize seen_urls with all known URLs (for resume)
+        self.seen_urls = self.crawled_urls | self.failed_urls | set(pending_urls)
             
         conn.close()
         logger.info(f"Loaded state: {len(self.crawled_urls)} crawled, {len(self.failed_urls)} failed, {len(pending_urls)} pending")
@@ -161,6 +169,16 @@ class WebCrawler:
         cursor.execute("INSERT OR IGNORE INTO pending_urls (url) VALUES (?)", (url,))
         conn.commit()
         conn.close()
+    
+    def _add_url_to_queue(self, url):
+        """Thread-safe method to add URL to queue if not already seen"""
+        with self.url_lock:
+            if url not in self.seen_urls and len(self.seen_urls) < self.max_urls:
+                self.seen_urls.add(url)
+                self.url_queue.put(url)
+                self._add_pending_url(url)
+                return True
+        return False
         
     def _clear_pending_urls(self):
         """Clear all pending URLs from database"""
@@ -176,7 +194,14 @@ class WebCrawler:
             self.active_threads += 1
         
         try:
-            while self.is_crawling and not self.url_queue.empty():
+            while self.is_crawling:
+                # Wait if paused - threads will block here until resumed
+                self.pause_event.wait()
+                
+                # Re-check after pause in case stop was called
+                if not self.is_crawling:
+                    break
+                
                 # Check if we've reached the limit
                 if len(self.crawled_urls) >= self.max_urls:
                     self.is_crawling = False
@@ -184,78 +209,71 @@ class WebCrawler:
 
                 try:
                     url = self.url_queue.get(timeout=1)
-                    
-                    # Note: We removed the check for existing URLs here to allow re-crawling
-                    # The queueing logic in start_crawling and discovery loop handles deduplication
-                        
-                    # Apply rate limiting
-                    self.rate_limiter.wait_if_needed()
-                    
-                    # Fetch the URL
-                    try:
-                        headers = {
-                            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
-                        }
-                        response = requests.get(url, timeout=10, headers=headers)
-                        
-                        if response.status_code == 200:
-                            # Parse HTML
-                            soup = BeautifulSoup(response.text, 'html.parser')
-                            title = soup.title.string if soup.title else "No Title"
-                            
-                            # Extract content
-                            extracted_content = self.content_extractor.extract(soup, url, self.content_types)
-                            content_json = json.dumps(extracted_content)
-                            
-                            # Calculate content hash for change detection
-                            content_hash = self.change_detector._calculate_hash(response.text)
-                            
-                            # Detect changes
-                            has_changed, diff = self.change_detector.detect_changes(url, response.text)
-                            
-                            # Analyze content if text is available
-                            analysis = None
-                            if 'text' in extracted_content and extracted_content['text']:
-                                analysis = self.content_analyzer.analyze_text(extracted_content['text'])
-                                analysis_json = json.dumps(analysis)
-                            else:
-                                analysis_json = None
-                            
-                            # Save URL with all data
-                            self._save_url(
-                                url, 
-                                title, 
-                                response.status_code, 
-                                content_json,
-                                content_hash,
-                                analysis_json
-                            )
-                            self.crawl_stats["total_crawled"] += 1
-                            
-                            # Extract and enqueue new URLs
-                            for link in soup.find_all('a', href=True):
-                                absolute_url = urljoin(url, link['href'])
-                                parsed = urlparse(absolute_url)
-                                
-                                # Only add HTTP/HTTPS URLs from the same domain
-                                if parsed.scheme in ('http', 'https') and parsed.netloc == urlparse(url).netloc:
-                                    if absolute_url not in self.crawled_urls and len(self.crawled_urls) < self.max_urls:
-                                        self.url_queue.put(absolute_url)
-                                        self._add_pending_url(absolute_url)
-                        else:
-                            self._save_url(url, status_code=response.status_code, is_failed=True, 
-                                          error=f"HTTP {response.status_code}")
-                            self.crawl_stats["total_failed"] += 1
-                            
-                    except Exception as e:
-                        self._save_url(url, is_failed=True, error=str(e))
-                        self.crawl_stats["total_failed"] += 1
-                        logger.error(f"Error crawling {url}: {str(e)}")
-                        
-                    self.url_queue.task_done()
-                    
-                except queue.Empty:
+                except:
+                    # Queue is empty, keep waiting for new URLs
                     continue
+                    
+                # Note: We removed the check for existing URLs here to allow re-crawling
+                # The queueing logic in start_crawling and discovery loop handles deduplication
+                    
+                # Apply rate limiting
+                self.rate_limiter.wait_if_needed()
+                
+                # Fetch the URL
+                try:
+                    headers = {
+                        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
+                    }
+                    response = requests.get(url, timeout=5, headers=headers)
+                    
+                    if response.status_code == 200:
+                        # Parse HTML
+                        soup = BeautifulSoup(response.text, 'html.parser')
+                        title = soup.title.string if soup.title else "No Title"
+                        
+                        # Extract content
+                        extracted_content = self.content_extractor.extract(soup, url, self.content_types)
+                        content_json = json.dumps(extracted_content)
+                        
+                        # Calculate content hash for change detection
+                        content_hash = self.change_detector._calculate_hash(response.text)
+                        
+                        # Detect changes
+                        has_changed, diff = self.change_detector.detect_changes(url, response.text)
+                        
+                        # Skip slow analysis for faster crawling
+                        analysis_json = None
+                        
+                        # Save URL with all data
+                        self._save_url(
+                            url, 
+                            title, 
+                            response.status_code, 
+                            content_json,
+                            content_hash,
+                            analysis_json
+                        )
+                        self.crawl_stats["total_crawled"] += 1
+                        
+                        # Extract and enqueue new URLs (thread-safe)
+                        for link in soup.find_all('a', href=True):
+                            absolute_url = urljoin(url, link['href'])
+                            parsed = urlparse(absolute_url)
+                            
+                            # Only add HTTP/HTTPS URLs from the same domain
+                            if parsed.scheme in ('http', 'https') and parsed.netloc == urlparse(url).netloc:
+                                self._add_url_to_queue(absolute_url)  # Thread-safe add
+                    else:
+                        self._save_url(url, status_code=response.status_code, is_failed=True, 
+                                      error=f"HTTP {response.status_code}")
+                        self.crawl_stats["total_failed"] += 1
+                        
+                except Exception as e:
+                    self._save_url(url, is_failed=True, error=str(e))
+                    self.crawl_stats["total_failed"] += 1
+                    logger.error(f"Error crawling {url}: {str(e)}")
+                
+                self.url_queue.task_done()
                     
         finally:
             with self.thread_lock:
@@ -269,29 +287,53 @@ class WebCrawler:
         self.is_crawling = True
         self.crawl_stats["start_time"] = time.time()
         
-        # Add seed URLs to queue
+        # Reset pause state when starting new crawl
+        self.is_paused = False
+        self.pause_event.set()
+        
+        # Add seed URLs to queue (thread-safe)
         for url in seed_urls:
-            # Always add seed URLs to allow re-crawling
+            with self.url_lock:
+                self.seen_urls.add(url)
             self.url_queue.put(url)
             self._add_pending_url(url)
                 
-        # Start worker threads
-        for _ in range(min(self.max_threads, self.url_queue.qsize())):
+        # Start worker threads - always start max_threads, they'll wait for work
+        for _ in range(self.max_threads):
             thread = threading.Thread(target=self._worker)
             thread.daemon = True
             thread.start()
             
         return True
+    
+    def pause_crawling(self):
+        """Pause the crawling process - threads will wait"""
+        if self.is_crawling and not self.is_paused:
+            self.is_paused = True
+            self.pause_event.clear()  # Clear = threads will wait
+            return True
+        return False
+    
+    def resume_crawling(self):
+        """Resume the crawling process from pause"""
+        if self.is_crawling and self.is_paused:
+            self.is_paused = False
+            self.pause_event.set()  # Set = threads will continue
+            return True
+        return False
         
     def stop_crawling(self):
         """Stop the crawling process"""
         self.is_crawling = False
+        self.is_paused = False
+        self.pause_event.set()  # Unblock any waiting threads so they can exit
         self.crawl_stats["end_time"] = time.time()
         
     def get_stats(self):
         """Get crawling statistics"""
         return {
             "is_crawling": self.is_crawling,
+            "is_paused": self.is_paused,
             "active_threads": self.active_threads,
             "queue_size": self.url_queue.qsize(),
             "crawled_count": len(self.crawled_urls),
@@ -386,11 +428,12 @@ class WebCrawler:
         """Reset the crawler state"""
         self.stop_crawling()
         # Give threads a moment to stop
-        time.sleep(2)
+        time.sleep(1)
         
         self.url_queue = queue.Queue()
         self.crawled_urls = set()
         self.failed_urls = set()
+        self.seen_urls = set()  # Clear seen URLs
         self.active_threads = 0
         self.crawl_stats = {
             "total_crawled": 0,
